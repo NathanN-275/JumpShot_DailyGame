@@ -27,6 +27,11 @@
 .versus-mode .sprite-red { --facing: -1; }
 .versus-mode .is-blue-defending .blue-one .sprite-ball { visibility: hidden; }
 .versus-mode .is-blue-defending .red-one .sprite-ball { display: block; }
+.versus-mode .play-call { max-width: calc(100% - 24px); line-height: 1.45; white-space: normal; }
+.versus-mode .play-call.has-score { display: grid; gap: 6px; animation: callout 1.4s ease both; }
+@media (prefers-reduced-motion: reduce) {
+  .versus-mode .play-call.has-score { opacity: 1; transform: translateX(-50%); animation: none; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .is-versus-idle :is(.sprite-blue, .sprite-red) {
     animation: versus-footwork 1.8s ease-in-out infinite alternate;

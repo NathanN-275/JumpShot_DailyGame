@@ -17,6 +17,7 @@ const tiers = { half: ['HALF COURT', 200], three: ['THREE', 100], jumpshot: ['JU
 const form = $('#versus-form');
 const input = $('#versus-answer');
 const reveal = $('#reveal');
+const playCall = $('#play-call');
 const sessionKey = 'jumpshot-versus-match';
 function saveSession() {
   try { sessionStorage.setItem(sessionKey, JSON.stringify({ ticket, matchId })); } catch { /* Browser storage may be disabled. */ }
@@ -39,6 +40,7 @@ function removeQueueTicket(cancelledTicket) {
 async function startQueue() {
   const currentSearch = ++searchId;
   state = null;
+  reconnectUntil = 0;
   resetCourtShot();
   court.classList.add('is-versus-idle', 'is-versus-dribbling');
   lastReveal = -1; lastRoundMotion = -1; lastPreparedRound = -1; lastReviewMatch = null;
@@ -50,6 +52,7 @@ async function startQueue() {
   setStatus('Searching for players');
   try {
     const response = await fetch(`${api}/api/queue`, { method: 'POST' });
+    if (response.status === 429) throw new Error('Too many searches. Try again in a minute.');
     if (!response.ok) throw new Error('Matchmaking is unavailable.');
     const result = await response.json();
     if (currentSearch !== searchId) {
@@ -69,6 +72,7 @@ async function checkQueue(currentSearch) {
   if (currentSearch !== searchId || !ticket || matchId) return;
   try {
     const response = await fetch(`${api}/api/queue?ticket=${encodeURIComponent(ticket)}`);
+    if (response.status === 429) throw new Error('Too many requests. Try again in a minute.');
     if (!response.ok) throw new Error('Search ended. Please try again.');
     const result = await response.json();
     if (currentSearch !== searchId) return;
@@ -92,28 +96,33 @@ function cancelQueue() {
 function connect(id) {
   clearTimeout(poll); matchId = id; setSearching(false);
   $('.versus-actions').classList.add('hidden');
-  if (!reconnectUntil) reconnectUntil = Date.now() + 15000;
   saveSession();
   const url = new URL(`${api}/api/match/${id}`);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   url.searchParams.set('ticket', ticket);
-  socket = new WebSocket(url);
-  socket.onmessage = event => {
+  const connection = new WebSocket(url);
+  socket = connection;
+  connection.onmessage = event => {
+    if (socket !== connection) return;
     const data = JSON.parse(event.data);
     if (data.error) { setStatus(data.error); return; }
-    state = data; serverOffset = data.serverNow - Date.now(); reconnectUntil = Date.now() + 15000; render();
+    state = data; serverOffset = data.serverNow - Date.now(); reconnectUntil = 0; render();
   };
-  socket.onclose = () => {
-    if (state?.phase === 'done') return;
+  connection.onclose = () => {
+    if (socket !== connection || state?.phase === 'done') return;
     setStatus('Reconnecting…');
+    form.classList.add('hidden');
+    reconnectUntil ||= Date.now() + 15000;
     if (Date.now() >= reconnectUntil) {
       clearSession();
       matchId = null;
+      ticket = null;
+      clearInterval(clock);
       setStatus('Match connection ended. Find a new match.');
       $('.versus-actions').classList.remove('hidden');
       return;
     }
-    setTimeout(() => { if (matchId) connect(matchId); }, 1000);
+    setTimeout(() => { if (socket === connection && matchId === id) connect(id); }, 1000);
   };
   socket.onerror = () => setStatus('Connection interrupted.');
   clearInterval(clock); clock = setInterval(updateClock, 200);
@@ -202,6 +211,34 @@ async function loadReview(id, ticket, seat) {
     lastReviewMatch = null;
   }
 }
+function showScoreCall(answers, steal, stealSeat) {
+  const teams = ['BLUE', 'RED'];
+  const rows = answers.flatMap((answer, seat) => {
+    if (!answer || (steal && seat !== stealSeat)) return [];
+    return [`${teams[seat]} ${tiers[answer.tier][0]} +${answer.points}`];
+  });
+  if (steal?.bonus) rows.push(`${teams[stealSeat]} ${tiers[steal.tier][0]} STEAL +${steal.bonus}`);
+  if (!rows.length) return;
+  playCall.replaceChildren(...rows.map(text => {
+    const row = document.createElement('span');
+    row.textContent = text;
+    return row;
+  }));
+  playCall.classList.add('has-score');
+}
+async function animateRoundScore({ matchId: id, round, answers, stealSeat, steal }) {
+  const [blue, red] = answers;
+  const shooterSeat = (blue?.points || 0) >= (red?.points || 0) ? 0 : 1;
+  const shot = { pass: !steal && (round + shooterSeat) % 3 === 1, laneShift: [0, -.12, .10][round % 3] };
+  try {
+    if (shooterSeat === 0 && blue) {
+      await playCourtShot(blue.tier, { ...shot, miss: !!steal && stealSeat === 1 });
+    } else if (red) {
+      await playRedFastBreak(VERSUS_RED_FINISHES[red.tier], { ...shot, defenderCount: 1 + round % 3, miss: !!steal && stealSeat === 0 });
+    }
+  } catch { /* The score remains authoritative if the animation is interrupted. */ }
+  if (state && state.matchId === id && state.round === round && state.phase === 'reveal') showScoreCall(answers, steal, stealSeat);
+}
 function render() {
   const { seat, bot, phase, round, answers, submitted, scores, stealSeat, steal, winner } = state;
   const defenderCount = 1 + round % 3;
@@ -222,8 +259,12 @@ function render() {
     resetCourtShot();
     court.classList.toggle('is-blue-defending', seat === 1);
   }
-  court.classList.toggle('is-versus-idle', phase === 'answer' && !submitted[seat]);
-  court.classList.toggle('is-versus-dribbling', phase === 'answer');
+  court.classList.toggle('is-versus-idle', phase === 'counter' || (phase === 'answer' && !submitted[seat]));
+  court.classList.toggle('is-versus-dribbling', phase === 'answer' || phase === 'counter');
+  if (phase !== 'reveal') {
+    playCall.classList.remove('has-score');
+    playCall.replaceChildren();
+  }
   if (phase === 'answer') setStatus(submitted[seat] ? 'Answer locked. Waiting for the other player and the shot clock.' : 'Submit one valid answer before the clock expires.');
   if (phase === 'answer' && submitted[seat] && lastRoundMotion !== round) { lastRoundMotion = round; animateVersusTeams(seat, defenderCount); }
   if (phase === 'counter') setStatus(stealSeat === seat ? `Beat their ${answers[1 - seat]?.points || 0}-point tier before the clock expires.` : 'Your opponent has a chance to steal.');
@@ -234,13 +275,7 @@ function render() {
     setStatus(steal ? 'Shot blocked! A steal changed the score.' : 'Round complete.');
     if (lastReveal !== round) {
       lastReveal = round;
-      const shooterSeat = answers[0]?.points >= (answers[1]?.points || 0) ? 0 : 1;
-      const shot = { pass: !steal && (round + shooterSeat) % 3 === 1, laneShift: [0, -.12, .10][round % 3] };
-      if (shooterSeat === 0 && answers[0]) {
-        playCourtShot(answers[0].tier, { ...shot, miss: !!steal && stealSeat === 1 }).catch(() => {});
-      } else if (answers[1]) {
-        playRedFastBreak(VERSUS_RED_FINISHES[answers[1].tier], { ...shot, defenderCount, miss: !!steal && stealSeat === 0 }).catch(() => {});
-      }
+      void animateRoundScore(state);
     }
   } else reveal.textContent = '';
   if (phase === 'done') { setStatus('Final score'); renderFinalScore(scores, seat); loadReview(matchId, ticket, seat); $('#find-match').textContent = 'PLAY AGAIN'; clearSession(); matchId = null; ticket = null; socket?.close(); }

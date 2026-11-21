@@ -7,5 +7,9 @@
     { "name": "MATCH", "class_name": "Match" }
   ] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Queue", "Match"] }],
+  "ratelimits": [
+    { "name": "VERSUS_JOIN_LIMIT", "namespace_id": "8171001", "simple": { "limit": 20, "period": 60 } },
+    { "name": "VERSUS_REQUEST_LIMIT", "namespace_id": "8171002", "simple": { "limit": 240, "period": 60 } }
+  ],
   "vars": { "FRONTEND_ORIGIN": "https://nathann-275.github.io" }
 }
