@@ -1,7 +1,9 @@
+.versus-mode .app-shell { max-width: 1040px; }
 .versus-mode .topbar { grid-template-columns: 1fr minmax(420px, 1.4fr) 1fr; }
 .versus-mode .scorebug { grid-column: 2; }
-.versus-mode .arena { min-height: min(850px, calc(100svh - 90px)); }
-.versus-panel { position: relative; z-index: 10; margin-top: -24px; padding: 18px clamp(14px, 4vw, 34px) 22px; background: #182233; border-top: 3px solid #71849b; }
+.versus-mode .arena { min-height: 0; }
+.versus-mode .court { flex: none; min-height: 0; aspect-ratio: 5 / 2; }
+.versus-panel { position: relative; z-index: 10; padding: 18px clamp(14px, 4vw, 34px) 22px; background: #182233; border-top: 3px solid #71849b; }
 .versus-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; font: 9px var(--pixel); color: var(--yellow); }
 .versus-status strong { font-size: 20px; }
 .versus-status.is-warning strong { color: #ffb75e; }
@@ -58,9 +60,9 @@
 @media (max-width: 620px) {
   .versus-mode .topbar { grid-template-columns: 1fr; height: auto; }
   .versus-mode .scorebug { grid-column: 1; }
-  .versus-mode .arena { min-height: 0; overflow: visible; }
-  .versus-mode .court { flex: none; min-height: clamp(200px, 33svh, 290px); }
-  .versus-panel { margin-top: 0; padding: 15px 14px 18px; }
+  .versus-mode .arena { overflow: visible; }
+  .versus-mode .court { min-height: 200px; }
+  .versus-panel { padding: 15px 14px 18px; }
   .versus-panel h1 { font-size: 18px; line-height: 1.25; }
   .versus-status { font-size: 8px; }
   .versus-panel .answer-entry { height: 52px; }
