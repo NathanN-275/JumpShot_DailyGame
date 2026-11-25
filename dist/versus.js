@@ -147,6 +147,11 @@ function renderFinalScore(scores, seat) {
   }
   final.classList.remove('hidden');
 }
+function roundAnswerText(answers, roundPoints, seat) {
+  const answer = answers[seat];
+  const points = roundPoints?.[seat] ?? answer?.points ?? 0;
+  return `${answer?.name || 'No answer'} (+${points} pts)`;
+}
 function renderReview(review, seat) {
   const list = $('#versus-results-list');
   list.replaceChildren();
@@ -156,9 +161,8 @@ function renderReview(review, seat) {
     const prompt = document.createElement('span'); prompt.className = 'review-prompt';
     prompt.textContent = `${String(index + 1).padStart(2, '0')} · ${question.prompt}`;
     const played = document.createElement('span'); played.className = 'review-answer';
-    const mine = question.played.answers[seat];
-    const theirs = question.played.answers[1 - seat];
-    played.textContent = `YOU · ${mine?.name || 'NO ANSWER'} (${mine?.points || 0}) · OPPONENT · ${theirs?.name || 'NO ANSWER'} (${theirs?.points || 0})`;
+    const { answers: submitted, roundPoints, steal } = question.played;
+    played.textContent = `YOU · ${roundAnswerText(submitted, roundPoints, seat)} · OPPONENT · ${roundAnswerText(submitted, roundPoints, 1 - seat)}${steal ? ` · STEAL: ${steal.name}` : ''}`;
     summary.append(prompt, played); details.append(summary);
     const browser = document.createElement('div'); browser.className = 'answer-browser';
     const filters = document.createElement('div'); filters.className = 'tier-filters';
@@ -211,10 +215,10 @@ async function loadReview(id, ticket, seat) {
     lastReviewMatch = null;
   }
 }
-function showScoreCall(answers, steal, stealSeat) {
+function showScoreCall(answers, steal, stealSeat, roundPoints) {
   const teams = ['BLUE', 'RED'];
   const rows = answers.flatMap((answer, seat) => {
-    if (!answer || (steal && seat !== stealSeat)) return [];
+    if (!answer || roundPoints?.[seat] === 0 || (steal && seat !== stealSeat)) return [];
     return [`${teams[seat]} ${tiers[answer.tier][0]} +${answer.points}`];
   });
   if (steal?.bonus) rows.push(`${teams[stealSeat]} ${tiers[steal.tier][0]} STEAL +${steal.bonus}`);
@@ -226,7 +230,8 @@ function showScoreCall(answers, steal, stealSeat) {
   }));
   playCall.classList.add('has-score');
 }
-async function animateRoundScore({ matchId: id, round, answers, stealSeat, steal }) {
+async function animateRoundScore({ matchId: id, round, answers, stealSeat, steal, roundPoints }) {
+  if (roundPoints?.every(points => points === 0)) return;
   const [blue, red] = answers;
   const shooterSeat = (blue?.points || 0) >= (red?.points || 0) ? 0 : 1;
   const shot = { pass: !steal && (round + shooterSeat) % 3 === 1, laneShift: [0, -.12, .10][round % 3] };
@@ -237,10 +242,10 @@ async function animateRoundScore({ matchId: id, round, answers, stealSeat, steal
       await playRedFastBreak(VERSUS_RED_FINISHES[red.tier], { ...shot, defenderCount: 1 + round % 3, miss: !!steal && stealSeat === 0 });
     }
   } catch { /* The score remains authoritative if the animation is interrupted. */ }
-  if (state && state.matchId === id && state.round === round && state.phase === 'reveal') showScoreCall(answers, steal, stealSeat);
+  if (state && state.matchId === id && state.round === round && state.phase === 'reveal') showScoreCall(answers, steal, stealSeat, roundPoints);
 }
 function render() {
-  const { seat, bot, phase, round, answers, submitted, scores, stealSeat, steal, winner } = state;
+  const { seat, bot, phase, round, answers, submitted, scores, stealSeat, steal, winner, roundPoints } = state;
   const defenderCount = 1 + round % 3;
   $('#blue-name').textContent = seat === 0 ? 'YOU' : 'OPPONENT';
   $('#red-name').textContent = seat === 1 ? 'YOU' : 'OPPONENT';
@@ -270,9 +275,11 @@ function render() {
   if (phase === 'counter') setStatus(stealSeat === seat ? `Beat their ${answers[1 - seat]?.points || 0}-point tier before the clock expires.` : 'Your opponent has a chance to steal.');
   reveal.classList.toggle('hidden', phase !== 'reveal');
   if (phase === 'reveal') {
-    const summary = answers.map((answer, i) => `${i === seat ? 'You' : 'Opponent'}: ${answer?.name || 'No answer'} (${answer?.points || 0})`).join(' · ');
+    const summary = answers.map((_, i) => `${i === seat ? 'You' : 'Opponent'}: ${roundAnswerText(answers, roundPoints, i)}`).join(' · ');
     reveal.textContent = `${summary}${steal ? ` · STEAL: ${steal.name}` : ''}`;
-    setStatus(steal ? 'Shot blocked! A steal changed the score.' : 'Round complete.');
+    if (steal) setStatus('Shot blocked! A steal changed the score.');
+    else if (roundPoints?.every(points => points === 0)) setStatus('No points this round.');
+    else setStatus('Round complete.');
     if (lastReveal !== round) {
       lastReveal = round;
       void animateRoundScore(state);

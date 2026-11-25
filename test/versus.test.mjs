@@ -15,6 +15,48 @@ function context() {
   };
 }
 
+test('without a successful steal only the higher answer scores, and ties award nothing', async t => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const scenarios = [
+    { base: [25, 50], awarded: [0, 50], trySteal: true },
+    { base: [100, 50], awarded: [100, 0] },
+    { base: [50, 50], awarded: [0, 0] },
+    { base: [200, 25], awarded: [200, 0] },
+    { base: [0, 25], awarded: [0, 25] },
+    { base: [0, 0], awarded: [0, 0] },
+  ];
+  for (const { base, awarded, trySteal } of scenarios) {
+    const ctx = context();
+    const match = new Match(ctx, {});
+    await match.fetch(new Request('https://match/init', { method: 'POST', body: JSON.stringify({ id: 'round', tickets: ['a', 'b'], bot: false }) }));
+    const state = await ctx.storage.get('state');
+    state.deck[0] = 0;
+    state.answers = base.map((points, seat) => points ? { name: `Answer ${seat}`, points } : null);
+    state.deadline = now;
+    await ctx.storage.put('state', state);
+    await match.alarm();
+
+    const counter = await ctx.storage.get('state');
+    if (counter.phase === 'counter') {
+      if (trySteal) {
+        const weakAnswer = bank.names[0].answers.find(([, tier]) => tier === 'layup')[0];
+        const replies = [];
+        await match.webSocketMessage({ deserializeAttachment: () => ({ seat: 0 }), serializeAttachment() {}, send: message => replies.push(JSON.parse(message)) }, JSON.stringify({ answer: weakAnswer }));
+        assert.deepEqual(replies, [{ error: 'That answer cannot steal this shot.' }]);
+      }
+      now = counter.deadline;
+      await match.alarm();
+    }
+    const round = await (await match.fetch(new Request('https://match/?ticket=a'))).json();
+    assert.equal(round.phase, 'reveal');
+    assert.deepEqual(round.scores, awarded, `Base scores: ${base}`);
+    assert.deepEqual(round.roundPoints, awarded);
+    assert.deepEqual(round.answers.map(answer => answer?.points ?? 0), base);
+    assert.deepEqual((await ctx.storage.get('state')).history[0].roundPoints, awarded);
+  }
+});
+
 test('a six-second steal window closes on the first successful steal and prevents a steal back', async t => {
   const now = Date.now();
   t.mock.method(Date, 'now', () => now);
@@ -43,6 +85,7 @@ test('a six-second steal window closes on the first successful steal and prevent
   assert.deepEqual(result.scores, [30, 0]);
   const reveal = await (await match.fetch(new Request('https://match/?ticket=a'))).json();
   assert.equal(reveal.steal.bonus, 20);
+  assert.deepEqual(reveal.roundPoints, [30, 0]);
 
   await submit(1, rarerAnswer);
   assert.deepEqual(await ctx.storage.get('state'), result);
@@ -123,6 +166,7 @@ test('a finished match returns the scored answer history and complete bank only 
   assert.deepEqual(review.scores, [100, 50]);
   assert.equal(review.questions.length, 7);
   assert.equal(review.questions[0].played.answers[0].name, 'First');
+  assert.deepEqual(review.questions[0].played.roundPoints, [100, 50]);
   assert.ok(review.questions[0].answers.length > 0);
 });
 

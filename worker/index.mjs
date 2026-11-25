@@ -43,6 +43,21 @@ function accepted(question, text) {
   }
   return null;
 }
+function awardRound({ answers, steal, stealSeat }, higherOnly = true) {
+  const [blue, red] = answers.map(answer => answer?.points ?? 0);
+  if (steal && stealSeat !== null) {
+    const stealBonus = bonus[steal.tier] ?? 0;
+    return stealSeat === 0 ? [blue + stealBonus, 0] : [0, red + stealBonus];
+  }
+  if (!higherOnly) return [blue, red];
+  return [blue > red ? blue : 0, red > blue ? red : 0];
+}
+function roundReceipt(state, round) {
+  const played = state.history?.[round];
+  if (!played) return { answers: [null, null], steal: null, stealSeat: null, roundPoints: [0, 0] };
+  // Saved rounds before this rule change awarded both base answers.
+  return { ...played, roundPoints: played.roundPoints ?? awardRound(played, false) };
+}
 function publicState(state, seat) {
   const q = questionAt(state);
   const reveal = state.phase === 'reveal' || state.phase === 'done';
@@ -51,6 +66,7 @@ function publicState(state, seat) {
     deadline: state.deadline, scores: state.scores, prompt: q?.prompt, hint: q?.hint,
     team: !!q?.team, submitted: state.answers.map(Boolean),
     answers: state.answers.map((a, i) => reveal || i === seat ? a : state.phase === 'counter' ? a && { tier: a.tier, points: a.points } : null),
+    roundPoints: state.phase === 'reveal' ? roundReceipt(state, state.round).roundPoints : null,
     stealSeat: state.stealSeat,
     steal: reveal && state.steal ? { ...state.steal, bonus: bonus[state.steal.tier] } : null,
     winner: state.winner ?? null,
@@ -103,7 +119,7 @@ export class Match {
         return {
           prompt: question.prompt,
           answers: question.answers.map(([name, tier]) => [name, tier]),
-          played: state.history?.[round] || { answers: [null, null], steal: null, stealSeat: null },
+          played: roundReceipt(state, round),
         };
       }) });
     }
@@ -211,13 +227,10 @@ export class Match {
     await this.save(state); this.broadcast(state);
   }
   settle(state, now) {
-    state.answers.forEach((answer, seat) => { state.scores[seat] += answer?.points || 0; });
-    if (state.steal && state.stealSeat !== null) {
-      state.scores[1 - state.stealSeat] -= state.answers[1 - state.stealSeat]?.points || 0;
-      state.scores[state.stealSeat] += bonus[state.steal.tier] || 0;
-    }
+    const roundPoints = awardRound(state);
+    roundPoints.forEach((points, seat) => { state.scores[seat] += points; });
     state.history ||= [];
-    state.history[state.round] = { answers: state.answers, steal: state.steal, stealSeat: state.stealSeat };
+    state.history[state.round] = { answers: state.answers, steal: state.steal, stealSeat: state.stealSeat, roundPoints };
     state.phase = 'reveal';
     state.deadline = now + (state.answers.some(Boolean) || state.steal ? 4750 : 3500);
   }
