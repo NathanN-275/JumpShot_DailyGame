@@ -3,12 +3,11 @@ const QUESTION_SECONDS = 25;
 const BEST_SCORE_KEY = "jumpshot-best-score";
 const DAILY_KEY = "jumpshot-day-";
 const DAILY_TZ = "America/New_York";
-const ROTATION_START = "2026-11-20";
-const EXPANDED_ROTATION_START = "2026-12-11";
 const NAME_QUESTIONS_PER_GAME = 2;
 const dailyCalendar = new Intl.DateTimeFormat("en", { timeZone: DAILY_TZ, year: "numeric", month: "2-digit", day: "2-digit" });
 const TIERS = {
   dunk: { label: "DUNK", points: 10 },
+  layup: { label: "LAYUP", points: 25 },
   jumpshot: { label: "JUMPSHOT", points: 50 },
   three: { label: "3 POINTER", points: 100 },
   half: { label: "HALF COURT", points: 200 },
@@ -112,13 +111,15 @@ const QUESTION_BANK = [
     source: "https://www.nba.com/news/nba-players-with-multiple-scoring-titles",
   },
   {
-    prompt: "Name an NBA player who scored 80+ points in a game.",
+    prompt: "Name an NBA player who scored 72+ points in a game through 2025–26.",
     category: "single-game-scoring",
-    hint: "Only three players have done it.",
+    hint: "One NBA regular-season game counts.",
     answers: [
       ["Wilt Chamberlain", "dunk", ["Wilt"]],
       ["Kobe Bryant", "jumpshot", ["Kobe"]],
+      ["Luka Dončić", "layup", ["Luka"]],
       ["Bam Adebayo", "half", ["Bam"]],
+      ["David Thompson", "three"],
     ],
     source: "https://www.nba.com/news/every-70-point-game-in-nba-history",
   },
@@ -137,23 +138,32 @@ const QUESTION_BANK = [
     source: "https://www.nba.com/news/most-triple-doubles-in-nba-history",
   },
   {
-    prompt: "Name an NBA player who averaged a triple-double for a full season.",
+    prompt: "Name an NBA player with at least 50 career regular-season triple-doubles through 2025–26.",
     category: "triple-doubles",
-    hint: "Just three players have done it.",
+    hint: "Triple-doubles can come from any regular-season game in a player's career.",
     answers: [
       ["Russell Westbrook", "dunk", ["Westbrook", "Russ"]],
       ["Nikola Jokic", "jumpshot", ["Nikola Jokić", "Jokic", "Jokić"]],
       ["Oscar Robertson", "half", ["Oscar"]],
+      ["LeBron James", "dunk", ["LeBron"]],
+      ["Magic Johnson", "layup", ["Magic"]],
+      ["Jason Kidd", "three"],
+      ["Luka Dončić", "layup", ["Luka"]],
+      ["James Harden", "jumpshot"],
+      ["Wilt Chamberlain", "three", ["Wilt"]],
+      ["Domantas Sabonis", "half"],
+      ["Larry Bird", "three"],
+      ["Giannis Antetokounmpo", "jumpshot"],
     ],
-    source: "https://www.nba.com/news/nuggets-nikola-jokic-averages-triple-double-for-season",
+    source: "https://www.nba.com/news/most-triple-doubles-in-nba-history",
   },
 ];
 
-const originalHistoryQuestions = [...QUESTION_BANK, ...EXTRA_HISTORY_QUESTIONS];
+const originalHistoryQuestions = [...QUESTION_BANK, ...EXTRA_HISTORY_QUESTIONS].map((question) => ({ league: "nba", ...question }));
 const firstRotationNames = [...NAME_QUESTIONS, ...MORE_NAME_QUESTIONS];
-const firstRotationHistory = [...originalHistoryQuestions, ...MORE_HISTORY_QUESTIONS];
+const firstRotationHistory = [...originalHistoryQuestions, ...MORE_HISTORY_QUESTIONS].map((question) => ({ league: "nba", ...question }));
 const allNameQuestions = [...firstRotationNames, ...NEW_NAME_QUESTIONS];
-const allHistoryQuestions = [...firstRotationHistory, ...NEW_HISTORY_QUESTIONS];
+const previousHistoryQuestions = [...firstRotationHistory, ...NEW_HISTORY_QUESTIONS, ...LEAGUE_HISTORY_QUESTIONS, ...COLLEGE_AWARD_QUESTIONS];
 const legacyQuestionPrompts = new Map();
 
 function renameQuestionPrompt(question, prompt) {
@@ -242,18 +252,18 @@ function widenBaaChampionshipRange(questions) {
   renameQuestionPrompt(baa, baa.prompt.replace("BAA championship from 1947 through 1949", "BAA/NBA championship from 1947 through 1959"));
 }
 
-widenBaaChampionshipRange(allHistoryQuestions);
-widenDateRangeQuestions(allHistoryQuestions);
+widenBaaChampionshipRange(previousHistoryQuestions);
+widenDateRangeQuestions(previousHistoryQuestions);
 
-const skillsChallenge2010s = allHistoryQuestions.find(({ prompt, category }) => category === "skills-challenge" && prompt.includes("2010 through 2019"));
-const skillsChallengeEarlier = allHistoryQuestions.find(({ prompt, category }) => category === "skills-challenge" && prompt.includes("2003 through 2019"));
+const skillsChallenge2010s = previousHistoryQuestions.find(({ prompt, category }) => category === "skills-challenge" && prompt.includes("2010 through 2019"));
+const skillsChallengeEarlier = previousHistoryQuestions.find(({ prompt, category }) => category === "skills-challenge" && prompt.includes("2003 through 2019"));
 if (skillsChallenge2010s && skillsChallengeEarlier) {
   mergeAnswerBanks(skillsChallenge2010s, skillsChallengeEarlier);
   renameQuestionPrompt(skillsChallenge2010s, skillsChallenge2010s.prompt.replace("from 2010 through 2019", "from 2000 through 2019"));
 }
 
-const finalsLosses2020s = allHistoryQuestions.find(({ prompt }) => prompt.includes("lost in the Finals from 2020 through 2026"));
-const finalsLosses2010s = allHistoryQuestions.find(({ prompt }) => prompt.includes("lost in the Finals from 2010 through 2019"));
+const finalsLosses2020s = previousHistoryQuestions.find(({ prompt }) => prompt.includes("lost in the Finals from 2020 through 2026"));
+const finalsLosses2010s = previousHistoryQuestions.find(({ prompt }) => prompt.includes("lost in the Finals from 2010 through 2019"));
 if (finalsLosses2020s && finalsLosses2010s) {
   mergeAnswerBanks(finalsLosses2020s, finalsLosses2010s, {
     answers: [
@@ -270,13 +280,34 @@ if (finalsLosses2020s && finalsLosses2010s) {
   renameQuestionPrompt(finalsLosses2020s, finalsLosses2020s.prompt.replace("from 2020 through 2026", "from 2000 through 2026"));
 }
 
-for (const question of allHistoryQuestions.filter(({ category }) => category === "nba-cup")) {
-  renameQuestionPrompt(question, question.prompt.replace(/ from 2023 through 2025/, " since 2023"));
-  question.hint = "The NBA Cup began in 2023.";
+const questionsByPrompt = new Map([...allNameQuestions, ...previousHistoryQuestions].map((question) => [question.prompt, question]));
+for (const [prompt, question] of legacyQuestionPrompts) questionsByPrompt.set(prompt, question);
+for (const question of PREVIOUS_AP_FIRST_TEAM_QUESTIONS) questionsByPrompt.set(question.prompt, question);
+for (const question of LEAGUE_HISTORY_QUESTIONS) {
+  if (question.previousPrompt) questionsByPrompt.set(question.previousPrompt, question);
 }
 
-const questionsByPrompt = new Map([...allNameQuestions, ...allHistoryQuestions].map((question) => [question.prompt, question]));
-for (const [prompt, question] of legacyQuestionPrompts) questionsByPrompt.set(prompt, question);
+// Saved Daily games use the old prompt text as a key.
+const revisedNbaPrompts = [
+  ["Name an NBA player who scored 80+ points in a game.", "Name an NBA player who scored 72+ points in a game through 2025–26."],
+  ["Name an NBA player who averaged a triple-double for a full season.", "Name an NBA player with at least 50 career regular-season triple-doubles through 2025–26."],
+  ["Name an NBA team based in California as of 2026–27.", "Name an NBA team based in California or Arizona as of 2026–27."],
+  ["Name an NBA team based in Texas as of 2026–27.", "Name an NBA team based in Texas or Florida as of 2026–27."],
+  ["Name an NBA player with an officially recorded quadruple-double through 2025–26.", "Name an NBA player with a quadruple-double or 10+ career playoff triple-doubles through 2025–26."],
+  ["Name an NBA player with five or more regular-season MVP awards through 2025–26.", "Name an NBA player with four or more regular-season MVP awards through 2025–26."],
+  ["Name a team that won the NBA Cup since 2023.", "Name a team that played in an NBA Cup championship game from 2023 through 2025."],
+  ["Name an NBA Cup MVP since 2023.", "Name a player selected to an All-NBA Cup Team from 2023 through 2025."],
+  ["Name an NBA player who recorded 3,000+ points in one season.", "Name an NBA player who recorded 2,800+ points in one season."],
+  ["Name an NBA player who recorded 1,000+ assists in one season.", "Name an NBA player who recorded 950+ assists in one season."],
+  ["Name an NBA player with at least 1,000 three-pointers and 10,000 rebounds in their career.", "Name an NBA player with at least 1,000 three-pointers and 8,000 rebounds in their career."],
+];
+for (const [previousPrompt, currentPrompt] of revisedNbaPrompts) {
+  questionsByPrompt.set(previousPrompt, questionsByPrompt.get(currentPrompt));
+}
+
+// A saved Daily game keeps its original question and answer list by prompt text.
+const allHistoryQuestions = expandDatedTrivia(previousHistoryQuestions);
+for (const question of allHistoryQuestions) questionsByPrompt.set(question.prompt, question);
 
 const $ = (selector) => document.querySelector(selector);
 const form = $("#answer-form");
@@ -690,54 +721,24 @@ function dailyShuffle(day) {
 }
 
 function dailyQuestions(day) {
-  if (day >= ROTATION_START) {
-    const expanded = day >= EXPANDED_ROTATION_START;
-    const start = expanded ? EXPANDED_ROTATION_START : ROTATION_START;
-    const rotation = expanded ? expandedDailyRotation : dailyRotation;
-    // Subtract date-only values in UTC so daylight saving does not change the day index.
-    const elapsedDays = (Date.parse(day) - Date.parse(start)) / 86_400_000;
-    return rotation[elapsedDays % rotation.length];
-  }
-
-  // Keep the original daily questions available for dates before the expanded rotation.
   const shuffled = dailyShuffle(day);
-  const starters = shuffled(NAME_QUESTIONS).slice(0, NAME_QUESTIONS_PER_GAME);
-  const categories = new Set();
-  const history = shuffled(originalHistoryQuestions).filter((question) => {
-    const category = question.category ?? question.prompt;
-    if (categories.has(category)) return false;
-    categories.add(category);
-    return true;
-  });
-  return [...starters, ...history.slice(0, RUN_LENGTH - starters.length)];
-}
-
-function buildDailyRotation(start, nameQuestions, historyQuestions) {
-  const shuffled = dailyShuffle(start);
-  const starters = shuffled(nameQuestions);
-  const historyByCategory = new Map();
-  for (const question of shuffled(historyQuestions)) {
-    const category = question.category;
-    if (!historyByCategory.has(category)) historyByCategory.set(category, []);
-    historyByCategory.get(category).push(question);
+  const starters = shuffled(allNameQuestions).slice(0, NAME_QUESTIONS_PER_GAME);
+  const byLeague = new Map();
+  for (const question of allHistoryQuestions) {
+    if (!byLeague.has(question.league)) byLeague.set(question.league, []);
+    byLeague.get(question.league).push(question);
   }
-
-  const categories = [...historyByCategory.values()];
-  const historyPerGame = RUN_LENGTH - NAME_QUESTIONS_PER_GAME;
-  const days = starters.length / NAME_QUESTIONS_PER_GAME;
-  const games = Array.from({ length: days }, (_, dayIndex) => {
-    const first = dayIndex * NAME_QUESTIONS_PER_GAME;
-    const names = starters.slice(first, first + NAME_QUESTIONS_PER_GAME);
-    // Use the largest remaining categories first to spread them across the rotation.
-    categories.sort((left, right) => right.length - left.length);
-    const history = categories.slice(0, historyPerGame).map((questions) => questions.pop());
-    return [...names, ...shuffled(history)];
-  });
-  return shuffled(games);
+  const history = [];
+  while (history.length < RUN_LENGTH - starters.length) {
+    const league = shuffled([...byLeague.keys()])[0];
+    const available = byLeague.get(league);
+    const question = shuffled(available)[0];
+    history.push(question);
+    available.splice(available.indexOf(question), 1);
+    if (!available.length) byLeague.delete(league);
+  }
+  return [...starters, ...shuffled(history)];
 }
-
-const dailyRotation = buildDailyRotation(ROTATION_START, firstRotationNames, firstRotationHistory);
-const expandedDailyRotation = buildDailyRotation(EXPANDED_ROTATION_START, allNameQuestions, allHistoryQuestions);
 
 function startRun(day) {
   clearInterval(timerId);

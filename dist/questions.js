@@ -125,10 +125,16 @@ function nameQuestion(prompt, qualifies) {
     const tier = index < jumpshotEnd ? "jumpshot" : index < halfCourtStart ? "three" : "half";
     return [name, tier];
   })];
+  // Curated familiar names come first, followed by the existing player ranking.
+  let layupsRemaining = Math.round((familiarCount + jumpshotEnd) / 3);
   return {
     prompt,
     hint: "Current and former NBA players count. A unique last name works too.",
-    answers,
+    answers: answers.map((answer) => {
+      if (answer[1] !== "jumpshot" || layupsRemaining === 0) return answer;
+      layupsRemaining--;
+      return [answer[0], "layup"];
+    }),
   };
 }
 
@@ -193,6 +199,7 @@ const TIERS_BY_INDEX = ["dunk", "jumpshot", "three", "half"];
 
 function historyQuestion(category, prompt, groups, team = false, hint) {
   return {
+    league: "nba",
     category,
     prompt,
     team,
@@ -349,11 +356,11 @@ const MORE_HISTORY_QUESTIONS = [
     teamQuestion(`Name an NBA team in the ${division} Division as of 2026–27.`, groups)),
   teamQuestion("Name an NBA team in the Eastern Conference as of 2026–27.", conference("Atlantic", "Central", "Southeast")),
   teamQuestion("Name an NBA team in the Western Conference as of 2026–27.", conference("Northwest", "Pacific", "Southwest")),
-  teamQuestion("Name an NBA team based in California as of 2026–27.", [
-    ["Los Angeles Lakers", "Golden State Warriors"], ["Los Angeles Clippers"], ["Sacramento Kings"],
+  teamQuestion("Name an NBA team based in California or Arizona as of 2026–27.", [
+    ["Los Angeles Lakers", "Golden State Warriors"], ["Los Angeles Clippers", "Phoenix Suns"], ["Sacramento Kings"],
   ]),
-  teamQuestion("Name an NBA team based in Texas as of 2026–27.", [
-    ["San Antonio Spurs", "Dallas Mavericks"], ["Houston Rockets"],
+  teamQuestion("Name an NBA team based in Texas or Florida as of 2026–27.", [
+    ["San Antonio Spurs", "Dallas Mavericks"], ["Houston Rockets", "Miami Heat"], ["Orlando Magic"],
   ]),
   ...["A", "O"].map((letter) => {
     const groups = conference(...Object.keys(NBA_DIVISIONS)).map((names) =>
@@ -469,19 +476,25 @@ const MORE_HISTORY_QUESTIONS = [
     ["Michael Jordan", "Wilt Chamberlain"], ["Allen Iverson", "Damian Lillard", "Charles Barkley"],
     ["Donovan Mitchell", "Jimmy Butler"], ["Elgin Baylor", "Rick Barry"],
   ], false, "Any round of the NBA Playoffs counts."),
-  historyQuestion("triple-doubles", "Name an NBA player with an officially recorded quadruple-double through 2025–26.", [
-    ["Hakeem Olajuwon"], ["David Robinson"], ["Nate Thurmond"], ["Alvin Robertson"],
-  ], false, "Four players reached double digits in four statistical categories."),
-  historyQuestion("season-mvp", "Name an NBA player with five or more regular-season MVP awards through 2025–26.", [
-    ["Michael Jordan"], ["Kareem Abdul-Jabbar"], ["Bill Russell"],
-  ], false, "Three players have won at least five."),
+  historyQuestion("triple-doubles", "Name an NBA player with a quadruple-double or 10+ career playoff triple-doubles through 2025–26.", [
+    ["LeBron James", "Magic Johnson", "Nikola Jokić"], ["Russell Westbrook", "Luka Dončić"],
+    ["Hakeem Olajuwon", "David Robinson", "Jason Kidd", "Larry Bird"],
+    ["Nate Thurmond", "Alvin Robertson", "Draymond Green", "Rajon Rondo"],
+  ], false, "One officially recorded quadruple-double or 10 playoff triple-doubles qualifies."),
+  historyQuestion("season-mvp", "Name an NBA player with four or more regular-season MVP awards through 2025–26.", [
+    ["Michael Jordan", "LeBron James"], ["Kareem Abdul-Jabbar"], ["Bill Russell"], ["Wilt Chamberlain"],
+  ], false, "Count only regular-season MVP awards."),
 
-  historyQuestion("nba-cup", "Name a team that won the NBA Cup from 2023 through 2025.", [
-    ["Los Angeles Lakers"], ["Milwaukee Bucks"], ["New York Knicks"],
-  ], true),
-  historyQuestion("nba-cup", "Name an NBA Cup MVP from 2023 through 2025.", [
-    ["LeBron James"], ["Giannis Antetokounmpo"], ["Jalen Brunson"],
-  ]),
+  historyQuestion("nba-cup", "Name a team that played in an NBA Cup championship game from 2023 through 2025.", [
+    ["Los Angeles Lakers"], ["Milwaukee Bucks", "New York Knicks"], ["San Antonio Spurs"],
+    ["Indiana Pacers", "Oklahoma City Thunder"],
+  ], true, "Both the winner and runner-up of each NBA Cup count."),
+  historyQuestion("nba-cup", "Name a player selected to an All-NBA Cup Team from 2023 through 2025.", [
+    ["LeBron James", "Giannis Antetokounmpo", "Jalen Brunson"],
+    ["Shai Gilgeous-Alexander", "Luka Dončić", "Anthony Davis", "Kevin Durant"],
+    ["Damian Lillard", "Tyrese Haliburton", "Karl-Anthony Towns"],
+    ["Alperen Şengün", "De'Aaron Fox", "Trae Young"],
+  ], false, "Each NBA Cup named five players to its tournament team."),
   historyQuestion("champions", "Name an NBA team that lost in the Finals from 2010 through 2019.", [
     ["Golden State Warriors", "Cleveland Cavaliers"], ["Boston Celtics", "Miami Heat"],
     ["San Antonio Spurs"], ["Oklahoma City Thunder"],
@@ -500,6 +513,7 @@ const MORE_HISTORY_QUESTIONS = [
 
 const directoryTiers = new Map(nbaNames.map(({ full, answer }) => [full, answer[1]]));
 const NEW_HISTORY_QUESTIONS = RECORD_AND_TEAM_PROMPTS.map(([category, prompt, hint, names]) => ({
+  league: "nba",
   category,
   prompt,
   hint,

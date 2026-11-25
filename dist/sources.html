@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#101725" />
+    <meta name="description" content="The basketball records and datasets behind Jumpshot trivia." />
+    <title>Sources · Jumpshot</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell sources-shell">
+      <header class="sources-topbar">
+        <a class="brand" href="./index.html" aria-label="Jumpshot home">
+          <span class="brand-ball" aria-hidden="true"></span>
+          <span>JUMPSHOT<span class="brand-period">.</span></span>
+        </a>
+        <nav class="page-nav" aria-label="Jumpshot pages">
+          <a href="./index.html">Daily</a>
+          <a href="./versus.html">Versus</a>
+          <a href="./sources.html" aria-current="page">Sources</a>
+        </nav>
+      </header>
+
+      <main class="sources-panel">
+        <h1>Sources</h1>
+        <p>Basketball records and datasets used to build the Jumpshot question bank.</p>
+        <a class="sources-repo" href="https://github.com/NathanN-275/JumpShot_DailyGame">View Jumpshot on GitHub</a>
+
+        <div class="sources-grid">
+          <section aria-labelledby="nba-sources">
+            <h2 id="nba-sources">NBA</h2>
+            <ul>
+              <li><a href="https://www.nba.com/stats/alltime-leaders">NBA all-time stats</a></li>
+              <li><a href="https://www.nba.com/news/history-nba-champions">NBA championship history</a></li>
+              <li><a href="https://github.com/sumitrodatta/bball-reference-datasets/blob/master/Data/Player%20Totals.csv">Basketball Reference season totals dataset</a></li>
+              <li><a href="https://github.com/swar/nba_api/blob/master/src/nba_api/stats/library/data.py">nba_api player directory</a></li>
+            </ul>
+          </section>
+          <section aria-labelledby="college-sources">
+            <h2 id="college-sources">College basketball</h2>
+            <ul>
+              <li><a href="https://www.ncaa.com/history/basketball-men/d1">NCAA men’s championship history</a></li>
+              <li><a href="https://www.ncaa.com/news/basketball-women/article/2026-04-05/schools-most-di-womens-basketball-national-championships">NCAA women’s championship history</a></li>
+              <li><a href="https://www.sports-reference.com/cbb/awards/">Sports Reference awards and honors</a></li>
+              <li><a href="https://naismithtrophy.com/winners/">Naismith Trophy winners</a></li>
+            </ul>
+          </section>
+          <section aria-labelledby="wnba-sources">
+            <h2 id="wnba-sources">WNBA</h2>
+            <ul>
+              <li><a href="https://www.wnba.com/all-time-wnba-champions">WNBA championship and Finals MVP history</a></li>
+              <li><a href="https://www.wnba.com/history-mvp">WNBA regular season MVP history</a></li>
+              <li><a href="https://www.wnba.com/history-all-rookie-teams">WNBA All-Rookie Team history</a></li>
+              <li><a href="https://www.wnba.com/draft/2026">WNBA draft history</a></li>
+            </ul>
+          </section>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

@@ -1,5 +1,6 @@
 const SHOT_MOTION = {
   dunk: { approach: 710, jump: 280, flight: 130, lift: 42, arc: 0 },
+  layup: { approach: 570, jump: 240, flight: 270, lift: 34, arc: .035 },
   jumpshot: { x: .74, y: .55, approach: 450, jump: 240, flight: 460, lift: 24, arc: .12 },
   three: { x: .59, y: .48, approach: 380, jump: 280, flight: 670, lift: 29, arc: .21 },
   half: { x: .48, y: .64, approach: 650, jump: 330, flight: 880, lift: 20, arc: .31 },
@@ -13,6 +14,7 @@ const RED_FINISHES = [
 
 const VERSUS_RED_FINISHES = {
   dunk: RED_FINISHES[0],
+  layup: RED_FINISHES[0],
   jumpshot: RED_FINISHES[1],
   three: RED_FINISHES[2],
   half: { x: .48, y: .43, flight: 850, arc: .32 },
@@ -25,6 +27,7 @@ const BLUE_RETREAT_LANES = [
 ];
 
 const BLUE_SPACING = {
+  layup: { player: ".blue-two", x: .73, y: .15 },
   jumpshot: { player: ".blue-two", x: .73, y: .15 },
   three: { player: ".blue-four", x: .73, y: .78 },
   half: { player: ".blue-two", x: .63, y: .24 },
@@ -169,8 +172,10 @@ async function playCourtShot(tier, { miss = false, pass = false, laneShift = 0 }
   const scale = player.height / shooter.offsetHeight;
   const { x: basketX, y: basketY } = space.center(scoringRim);
   const dunk = tier === "dunk";
-  const plantX = dunk ? basketX - 29 * scale : space.width * motion.x;
-  const plantY = dunk ? basketY + 54 * scale : space.height * (motion.y + laneShift);
+  const layup = tier === "layup";
+  const finishAtRim = dunk || layup;
+  const plantX = finishAtRim ? basketX - (dunk ? 29 : 78) * scale : space.width * motion.x;
+  const plantY = finishAtRim ? basketY + 54 * scale : space.height * (motion.y + laneShift);
   const jumpX = plantX + (dunk ? 9 * scale : 0);
   const jumpY = plantY - motion.lift * scale;
   const { position } = space;
@@ -191,7 +196,8 @@ async function playCourtShot(tier, { miss = false, pass = false, laneShift = 0 }
     duration: motion.approach, easing: "ease-out", fill: "forwards",
   }).finished;
 
-  animateCourtPiece(shootingArm, [{ rotate: "-16deg" }, { rotate: dunk ? "-146deg" : "-161deg" }], {
+  const releaseAngle = dunk ? "-146deg" : layup ? "-126deg" : "-161deg";
+  animateCourtPiece(shootingArm, [{ rotate: "-16deg" }, { rotate: releaseAngle }], {
     duration: motion.jump, fill: "forwards",
   });
   animateCourtPiece(heldBall, [{ translate: "0 0" }, { translate: "1px -25px" }], {
@@ -204,7 +210,7 @@ async function playCourtShot(tier, { miss = false, pass = false, laneShift = 0 }
   const launch = space.center(heldBall);
   animateCourtPiece(heldBall, [{ opacity: 0 }], { duration: 1, fill: "forwards" });
   animateCourtPiece(shooter, [peak, position(jumpX, plantY)], { duration: 290, easing: "ease-in", fill: "forwards" });
-  animateCourtPiece(shootingArm, [{ rotate: dunk ? "-146deg" : "-161deg" }, { rotate: "-16deg" }], {
+  animateCourtPiece(shootingArm, [{ rotate: releaseAngle }, { rotate: "-16deg" }], {
     duration: 340, easing: "ease-in", fill: "forwards",
   });
 

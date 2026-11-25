@@ -4,8 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#101725" />
-    <meta name="description" content="NBA history trivia. The deeper the cut, the bigger the bucket." />
-    <title>Jumpshot — NBA trivia arcade</title>
+    <meta name="description" content="Basketball trivia from the NBA, college, and WNBA. The deeper the cut, the bigger the bucket." />
+    <title>Jumpshot — Basketball Trivia</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -15,7 +15,12 @@
     <script src="./players.js" defer></script>
     <script src="./career-threes.js" defer></script>
     <script src="./record-questions.js" defer></script>
+    <script src="./league-questions.js" defer></script>
+    <script src="./college-awards.js" defer></script>
     <script src="./questions.js" defer></script>
+    <script src="./dated-nba-data.js" defer></script>
+    <script src="./dated-extra-data.js" defer></script>
+    <script src="./dated-trivia.js" defer></script>
     <script src="./game.js" defer></script>
   </head>
   <body>
@@ -27,9 +32,14 @@
         </a>
         <div class="scorebug" aria-label="Game score">
           <div class="score-side score-blue"><span class="team-mark">B</span><span class="team-label">BLUE <small>YOU</small></span><strong id="score">000</strong></div>
-          <div class="score-center"><span>NBA TRIVIA</span><b id="period">TIP OFF</b></div>
+          <div class="score-center"><span>BASKETBALL TRIVIA</span><b id="period">TIP OFF</b></div>
           <div class="score-side score-red"><span class="team-mark">R</span><span class="team-label">RED <small>DEFENSE</small></span><strong id="red-score">00</strong></div>
         </div>
+        <nav class="page-nav" aria-label="Jumpshot pages">
+          <a href="./index.html" aria-current="page">Daily</a>
+          <a href="./versus.html">Versus</a>
+          <a href="./sources.html">Sources</a>
+        </nav>
       </header>
 
       <section class="arena" aria-label="Pixel art basketball court">
@@ -67,9 +77,9 @@
           <div class="court-sprite sprite-official" aria-hidden="true"><span class="sprite-shadow"></span><span class="sprite-arm-back"></span><span class="sprite-head"></span><span class="sprite-body"></span><span class="sprite-arm"></span><span class="sprite-legs"></span></div>
           <div class="play-call" id="play-call" aria-live="polite"></div>
           <div class="intro-card" id="intro-card">
-            <div class="intro-eyebrow"><span class="pixel-star">✦</span> DAILY NBA TRIVIA</div>
+          <div class="intro-eyebrow"><span class="pixel-star">✦</span> DAILY BASKETBALL TRIVIA</div>
             <h1>DO YOU KNOW<br /> <em>BALL?</em></h1>
-            <p>NBA history. Seven possessions. How deep is your bag?</p>
+          <p>Basketball history. Seven possessions. How deep is your bag?</p>
             <div class="rules-row"><span><b>07</b> QUESTIONS</span><span><b>25</b> SEC / SHOT</span></div>
             <div class="mode-actions">
               <button class="primary-button" id="start-button" type="button"><span id="start-label">DAILY GAME</span></button>
@@ -114,7 +124,7 @@
         <div class="results-list" id="results-list"></div>
       </section>
 
-      <footer class="footer-row"><span>JUMPSHOT ARCADE <b>·</b> A LOVE LETTER TO NBA HISTORY</span><span>NO COIN NEEDED <b>✦</b> JUST HOOPS KNOWLEDGE</span></footer>
+      <footer class="footer-row"><span>JUMPSHOT ARCADE <b>·</b> A LOVE LETTER TO HOOPS HISTORY</span><span>NO COIN NEEDED <b>✦</b> JUST HOOPS KNOWLEDGE</span></footer>
     </main>
   </body>
 </html>

@@ -48,6 +48,49 @@ test('a six-second steal window closes on the first successful steal and prevent
   assert.deepEqual(await ctx.storage.get('state'), result);
 });
 
+test('a 25-point layup answer wins a steal and awards the configured 10-point steal bonus', async t => {
+  const now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const ctx = context();
+  const match = new Match(ctx, {});
+  await match.fetch(new Request('https://match/init', { method: 'POST', body: JSON.stringify({ id: 'layup-steal', tickets: ['a', 'b'], bot: false }) }));
+  const state = await ctx.storage.get('state');
+  const questionIndex = bank.history.findIndex(question => question.league === 'college-women' && question.answers.some(([, tier]) => tier === 'layup'));
+  assert.notEqual(questionIndex, -1);
+  state.deck[0] = bank.names.length + questionIndex;
+  const question = bank.history[questionIndex];
+  const answer = question.answers.find(([, tier]) => tier === 'layup');
+  state.answers = [{ name: 'Defender answer', tier: 'dunk', points: 10 }, null];
+  state.deadline = now - 1;
+  await ctx.storage.put('state', state);
+  await match.alarm();
+  assert.equal((await ctx.storage.get('state')).stealSeat, 1);
+  const submit = (seat, value) => match.webSocketMessage({ deserializeAttachment: () => ({ seat }), serializeAttachment() {}, send() {} }, JSON.stringify({ answer: value[0] }));
+  await submit(1, answer);
+  const result = await ctx.storage.get('state');
+  assert.equal(result.phase, 'reveal');
+  assert.equal(result.steal.tier, 'layup');
+  assert.equal(result.steal.points, 25);
+  assert.deepEqual(result.scores, [0, 10]);
+  const reveal = await (await match.fetch(new Request('https://match/?ticket=b'))).json();
+  assert.equal(reveal.steal.bonus, 10);
+});
+
+test('the exported question bank includes each league and draws unique match prompts', async () => {
+  for (const [league, count] of Object.entries({ 'college-men': 34, 'college-women': 34, wnba: 25 })) {
+    assert.equal(bank.history.filter(question => question.league === league).length, count);
+  }
+  const ctx = context();
+  const match = new Match(ctx, {});
+  await match.fetch(new Request('https://match/init', { method: 'POST', body: JSON.stringify({ id: 'league-deck', tickets: ['a', 'b'], bot: false }) }));
+  const state = await ctx.storage.get('state');
+  assert.equal(state.deck.length, 7);
+  assert.equal(new Set(state.deck).size, 7);
+  const leagues = state.deck.slice(2).map(index => bank.history[index - bank.names.length].league || 'nba');
+  assert.equal(leagues.length, 5);
+  assert(leagues.every(league => ['nba', 'college-men', 'college-women', 'wnba'].includes(league)));
+});
+
 test('a bot match requires a human player ticket and repeated initialization preserves its state', async () => {
   const ctx = context();
   const match = new Match(ctx, {});
@@ -81,6 +124,30 @@ test('a finished match returns the scored answer history and complete bank only 
   assert.equal(review.questions.length, 7);
   assert.equal(review.questions[0].played.answers[0].name, 'First');
   assert.ok(review.questions[0].answers.length > 0);
+});
+
+test('a finished match saved before the date expansion keeps its original answer list', async () => {
+  const ctx = context();
+  const match = new Match(ctx, {});
+  await match.fetch(new Request('https://match/init', { method: 'POST', body: JSON.stringify({ id: 'dated-review', tickets: ['a', 'b'], bot: false }) }));
+  const state = await ctx.storage.get('state');
+  const oldPrompt = 'Name a WNBA champion from 2020 through 2026.';
+  const index = Number(Object.keys(bank.legacyHistory).find(i => bank.legacyHistory[i].prompt === oldPrompt));
+  assert.ok(bank.history[index].answers.length >= 15);
+  state.deck[0] = bank.names.length + index;
+  state.phase = 'done';
+  state.scores = [100, 0];
+  state.history = [{ answers: [{ name: 'Golden State Valkyries', tier: 'three', points: 100 }, null] }];
+  await ctx.storage.put('state', state);
+  const review = () => match.fetch(new Request('https://match/review?ticket=a')).then(response => response.json());
+  assert.equal((await review()).questions[0].prompt, bank.history[index].prompt);
+  delete state.questionBankVersion;
+  await ctx.storage.put('state', state);
+  const previous = await review();
+  assert.equal(previous.questions[0].prompt, oldPrompt);
+  assert.equal(previous.questions[0].answers.length, 5);
+  assert.equal(previous.questions[0].played.answers[0].points, 100);
+  assert.deepEqual(previous.scores, [100, 0]);
 });
 
 test('one waiting player automatically gets a bot after ten seconds', async () => {

@@ -77,8 +77,8 @@ const RECORD_AND_TEAM_PROMPTS = [
     "Bob McAdoo", "James Harden", "Kareem Abdul-Jabbar", "Kobe Bryant", "Michael Jordan",
     "Rick Barry", "Wilt Chamberlain",
   ]],
-  ["regular-season-pts", "Name an NBA player who recorded 3,000+ points in one season.", "One NBA regular season through 2025–26.", [
-    "Michael Jordan", "Wilt Chamberlain",
+  ["regular-season-pts", "Name an NBA player who recorded 2,800+ points in one season.", "One NBA regular season through 2025–26.", [
+    "Bob McAdoo", "James Harden", "Kareem Abdul-Jabbar", "Kobe Bryant", "Michael Jordan", "Wilt Chamberlain",
   ]],
   ["regular-season-trb", "Name an NBA player who recorded 1,250+ rebounds in one season.", "One NBA regular season through 2025–26.", [
     "Bill Russell", "Bob Pettit", "Dave Cowens", "Dennis Rodman", "Elgin Baylor",
@@ -96,8 +96,8 @@ const RECORD_AND_TEAM_PROMPTS = [
     "Mark Jackson", "Muggsy Bogues", "Norm Nixon", "Oscar Robertson", "Steve Nash",
     "Tiny Archibald", "Trae Young",
   ]],
-  ["regular-season-ast", "Name an NBA player who recorded 1,000+ assists in one season.", "One NBA regular season through 2025–26.", [
-    "Isiah Thomas", "John Stockton", "Kevin Porter",
+  ["regular-season-ast", "Name an NBA player who recorded 950+ assists in one season.", "One NBA regular season through 2025–26.", [
+    "Isiah Thomas", "John Stockton", "Kevin Johnson", "Kevin Porter", "Magic Johnson",
   ]],
   ["regular-season-stl", "Name an NBA player who recorded 200+ steals in one season.", "One NBA regular season through 2025–26.", [
     "Allen Iverson", "Alvin Robertson", "Chris Paul", "Clyde Drexler", "Don Buse",
@@ -193,7 +193,8 @@ const RECORD_AND_TEAM_PROMPTS = [
     "Moses Malone", "Patrick Ewing", "Paul Millsap", "Rasheed Wallace", "Robert Horry",
     "Robert Parish", "Shawn Kemp", "Shawn Marion", "Tim Duncan", "Vlade Divac",
   ]],
-  ["career-combinations", "Name an NBA player with at least 1,000 three-pointers and 10,000 rebounds in their career.", "NBA regular-season totals through 2025–26.", [
-    "Dirk Nowitzki", "LeBron James",
+  ["career-combinations", "Name an NBA player with at least 1,000 three-pointers and 8,000 rebounds in their career.", "NBA regular-season totals through 2025–26.", [
+    "Al Horford", "Antawn Jamison", "Dirk Nowitzki", "Jason Kidd", "Karl-Anthony Towns",
+    "Kevin Durant", "Kevin Love", "LeBron James", "Russell Westbrook",
   ]],
 ];

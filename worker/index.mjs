@@ -1,24 +1,36 @@
 import bank from './bank.json' with { type: 'json' };
 
-const points = { dunk: 10, jumpshot: 50, three: 100, half: 200 };
-const bonus = { jumpshot: 15, three: 20, half: 30 };
+const points = { dunk: 10, layup: 25, jumpshot: 50, three: 100, half: 200 };
+const bonus = { layup: 10, jumpshot: 15, three: 20, half: 30 };
 const STEAL_WINDOW_MS = 6000;
 const QUEUE_WAIT_MS = 10_000;
 const QUEUE_TICKET_TTL_MS = 86_400_000;
 const RECONNECT_MS = 15_000;
+const QUESTION_BANK_VERSION = 2;
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const normalize = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const all = [...bank.names, ...bank.history];
+function questionAt(state, index = state.deck[state.round]) {
+  // Matches saved before the date-range expansion still use their original questions.
+  const previous = state.questionBankVersion ? undefined : bank.legacyHistory[index - bank.names.length];
+  return previous ?? all[index];
+}
 const random = size => crypto.getRandomValues(new Uint32Array(1))[0] % size;
 function deck() {
   const names = bank.names.map((_, i) => i);
-  const categories = [...new Set(bank.history.map(q => q.category))];
   const draw = list => list.splice(random(list.length), 1)[0];
   const selected = [draw(names), draw(names)];
+  const byLeague = new Map();
+  bank.history.forEach((question, index) => {
+    const league = question.league || 'nba';
+    if (!byLeague.has(league)) byLeague.set(league, []);
+    byLeague.get(league).push(bank.names.length + index);
+  });
   for (let i = 0; i < 5; i++) {
-    const category = draw(categories);
-    const possible = bank.history.map((q, index) => q.category === category ? bank.names.length + index : -1).filter(i => i >= 0);
+    const league = draw([...byLeague.keys()]);
+    const possible = byLeague.get(league);
     selected.push(draw(possible));
+    if (!possible.length) byLeague.delete(league);
   }
   return selected;
 }
@@ -32,7 +44,7 @@ function accepted(question, text) {
   return null;
 }
 function publicState(state, seat) {
-  const q = all[state.deck[state.round]];
+  const q = questionAt(state);
   const reveal = state.phase === 'reveal' || state.phase === 'done';
   return {
     matchId: state.id, seat, bot: state.bot, phase: state.phase, round: state.round, serverNow: Date.now(),
@@ -46,7 +58,7 @@ function publicState(state, seat) {
 }
 function chooseBot(state) {
   if (!state.bot) return;
-  const q = all[state.deck[state.round]];
+  const q = questionAt(state);
   const [name, tier] = q.answers[random(q.answers.length)];
   state.answers[1] = { name, tier, points: points[tier] };
 }
@@ -73,7 +85,7 @@ export class Match {
         return sameMatch ? Response.json({ ok: true }) : new Response('match conflict', { status: 409 });
       }
       const now = Date.now();
-      const state = { id, tickets, bot, deck: deck(), history: [], round: 0, phase: 'answer', deadline: now + 25000, scores: [0, 0], answers: [null, null], steal: null, stealSeat: null, disconnectedUntil: [now + RECONNECT_MS, bot ? null : now + RECONNECT_MS] };
+      const state = { id, tickets, bot, questionBankVersion: QUESTION_BANK_VERSION, deck: deck(), history: [], round: 0, phase: 'answer', deadline: now + 25000, scores: [0, 0], answers: [null, null], steal: null, stealSeat: null, disconnectedUntil: [now + RECONNECT_MS, bot ? null : now + RECONNECT_MS] };
       chooseBot(state);
       await this.save(state);
       return Response.json({ ok: true });
@@ -87,7 +99,7 @@ export class Match {
     if (request.method === 'GET' && url.pathname === '/review') {
       if (state.phase !== 'done') return new Response('match in progress', { status: 409 });
       return Response.json({ scores: state.scores, winner: state.winner, questions: state.deck.map((index, round) => {
-        const question = all[index];
+        const question = questionAt(state, index);
         return {
           prompt: question.prompt,
           answers: question.answers.map(([name, tier]) => [name, tier]),
@@ -142,7 +154,7 @@ export class Match {
     if (!state || !isHumanSeat(state, seat) || now >= state.deadline) return;
     const answering = state.phase === 'answer';
     if (answering ? state.answers[seat] : state.phase !== 'counter' || state.stealSeat !== seat || state.steal) return;
-    const match = accepted(all[state.deck[state.round]], payload.answer);
+    const match = accepted(questionAt(state), payload.answer);
     if (!match) { ws.send(JSON.stringify({ error: 'Answer not in the bank. Try again.' })); return; }
     if (answering) {
       state.answers[seat] = match;
@@ -183,7 +195,7 @@ export class Match {
       if (state.stealSeat !== null) {
         state.phase = 'counter'; state.deadline = now + STEAL_WINDOW_MS;
         if (state.bot && state.stealSeat === 1) {
-          const q = all[state.deck[state.round]];
+          const q = questionAt(state);
           const [name, tier] = q.answers[random(q.answers.length)];
           if (points[tier] > a[0] && !state.answers.some(answer => answer?.name === name)) {
             state.steal = { name, tier, points: points[tier] };
